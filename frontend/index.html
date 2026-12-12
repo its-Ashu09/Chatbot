@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f5f7fb" />
+    <title>CareConnect | Health assistant</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <a class="brand" href="#" aria-label="CareConnect home">
+          <span class="brand-mark" aria-hidden="true">+</span>
+          <span>
+            <strong>CareConnect</strong>
+            <small>HEALTH ASSISTANT</small>
+          </span>
+        </a>
+
+        <div class="sidebar-label">WORKSPACE</div>
+        <nav class="side-nav" aria-label="Main navigation">
+          <a class="nav-link active" href="#conversation" aria-current="page">
+            <span class="nav-icon" aria-hidden="true">✦</span>
+            <span>AI assistant</span>
+          </a>
+        </nav>
+
+        <div class="sidebar-spacer"></div>
+        <section class="privacy-card">
+          <span class="privacy-icon" aria-hidden="true">♡</span>
+          <h2>Your health matters</h2>
+          <p>This assistant offers guidance, not a medical diagnosis.</p>
+        </section>
+        <div class="sidebar-footer">
+          <span class="secure-dot" aria-hidden="true"></span>
+          <span>Private conversation</span>
+        </div>
+      </aside>
+
+      <main class="main-content" id="conversation">
+        <header class="topbar">
+          <div class="breadcrumb"><span>Workspace</span><span aria-hidden="true">/</span><strong>AI assistant</strong></div>
+          <div class="connection" id="connection-status" role="status">
+            <span class="connection-dot" aria-hidden="true"></span>
+            <span id="connection-label">Connecting to assistant…</span>
+          </div>
+        </header>
+
+        <section class="chat-card" aria-label="CareConnect chat">
+          <header class="chat-header">
+            <div class="assistant-identity">
+              <div class="assistant-avatar" aria-hidden="true">
+                <span>+</span>
+                <i></i>
+              </div>
+              <div>
+                <h1>Care assistant</h1>
+                <p>Symptom guidance and care recommendations</p>
+              </div>
+            </div>
+            <button class="icon-button" id="clear-chat" type="button" aria-label="Start a new conversation" title="New conversation">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+              </svg>
+            </button>
+          </header>
+
+          <div class="messages" id="messages" role="log" aria-live="polite" aria-relevant="additions text"></div>
+
+          <form class="composer" id="chat-form">
+            <label class="sr-only" for="symptoms-input">Describe your symptoms</label>
+            <textarea
+              id="symptoms-input"
+              name="symptoms"
+              rows="1"
+              maxlength="2000"
+              placeholder="Describe what you’re experiencing…"
+              required
+            ></textarea>
+            <div class="composer-bottom">
+              <span class="input-hint">Share only what you’re comfortable sharing.</span>
+              <button class="send-button" id="send-button" type="submit">
+                <span>Send</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M5 12h13m-5-5 5 5-5 5" />
+                </svg>
+              </button>
+            </div>
+          </form>
+          <p class="emergency-note">
+            If you may be experiencing a medical emergency, contact your local emergency services now.
+          </p>
+        </section>
+        <footer class="page-footer">CareConnect AI · For informational support only</footer>
+      </main>
+    </div>
+  </body>
+</html>

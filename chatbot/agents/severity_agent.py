@@ -1,26 +1,21 @@
+from typing import Literal
+
+from pydantic import BaseModel
 from langchain_core.prompts import PromptTemplate
-from langchain_core.output_parsers import JsonOutputParser
-from langchain_core.runnables import RunnableSequence
 
 
-# 1️⃣ Prompt
+class SeverityAssessment(BaseModel):
+    severity: Literal["Mild", "Moderate", "Severe"]
+    risk_reason: str
+    recommended_specialist: str
+
+
 severity_prompt = PromptTemplate(
     input_variables=["symptoms"],
     template="""
-You are a medical triage assistant.
-
-Classify the patient's condition severity strictly as:
-- Mild
-- Moderate
-- Severe
-
-Based on the symptoms, respond ONLY in valid JSON format.
-
-{{
-  "severity": "Mild | Moderate | Severe",
-  "risk_reason": "short explanation",
-  "recommended_specialist": "specialist name"
-}}
+You are a medical triage assistant. Assess the reported symptoms and classify
+their severity as Mild, Moderate, or Severe. Give a short reason and recommend
+the most relevant specialist.
 
 Symptoms:
 {symptoms}
@@ -28,16 +23,10 @@ Symptoms:
 )
 
 
-# 2️⃣ JSON Parser (IMPORTANT)
-severity_parser = JsonOutputParser()
-
-
-# 3️⃣ Runnable Chain (LCEL)
-def detect_severity(llm, symptoms: str):
-    chain: RunnableSequence = (
-        severity_prompt
-        | llm
-        | severity_parser
+def detect_severity(llm, symptoms: str) -> dict[str, str]:
+    structured_llm = llm.with_structured_output(
+        SeverityAssessment,
+        method="json_schema",
     )
-
-    return chain.invoke({"symptoms": symptoms})
+    result = (severity_prompt | structured_llm).invoke({"symptoms": symptoms})
+    return result.model_dump()

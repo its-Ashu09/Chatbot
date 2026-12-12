@@ -1,110 +1,77 @@
-# from fastapi import APIRouter
-# from pydantic import BaseModel
 
-# from chatbot.core.llm import get_llm
+import asyncio
 
-# from chatbot.agents.severity_agent import detect_severity
-# from chatbot.core.specialist_mapper import map_specialist
-# from chatbot.tools.doctor_tool import fetch_doctors_by_speciality
-# from chatbot.agents.appointment_agent import get_appointment_agent
-
-# router = APIRouter()
-
-
-# # ---------- REQUEST SCHEMA ----------
-
-# class ChatRequest(BaseModel):
-#     symptoms: str
-#     book: bool = False
-
-
-# # ---------- ENDPOINT ----------
-
-# @router.post("/chat")
-# def chat_endpoint(payload: ChatRequest):
-
-#     # 1️⃣ Load REAL Gemini LLM
-#     llm = get_llm()
-
-#     # 2️⃣ Detect severity using RunnableSequence
-#     severity_result = detect_severity(llm, payload.symptoms)
-
-#     # Safety check (LLM output string → dict if needed)
-#     if isinstance(severity_result, str):
-#         import json
-#         severity_result = json.loads(severity_result)
-
-#     # 3️⃣ Map severity → specialists
-#     specialists = map_specialist(severity_result)
-
-#     # 4️⃣ Fetch doctors from MongoDB
-#     doctors = fetch_doctors_by_speciality(specialists)
-#     print("Doctors fetched:", doctors)
-
-#     response = {
-#         "severity": severity_result,
-#         "recommended_specialists": specialists,
-#         "recommended_doctors": doctors
-#     }
-    
-#     # 5️⃣ 🔥 Agentic flow (ONLY if severe + user consent)
-#     if severity_result.get("severity", "").lower() == "severe" and payload.book:
-
-#         if not doctors:
-#             response["booking_status"] = "No doctors available for booking"
-#             return response
-
-#         agent = get_appointment_agent(llm)
-
-#         agent_input = f"""
-# Patient symptoms: {payload.symptoms}
-# Available doctors: {doctors}
-# Book an appointment with the best suitable doctor.
-# """
-
-#         agent_response = agent.invoke({"input": agent_input})
-
-#         response["agent_action"] = agent_response
-
-#     return response
+from bson import ObjectId
 from fastapi import APIRouter
+from fastapi.encoders import jsonable_encoder
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from chatbot.core.llm import get_llm
 from chatbot.agents.severity_agent import detect_severity
 from chatbot.core.specialist_mapper import map_specialist
+from chatbot.tools.appointment_tool import book_appointment
 from chatbot.tools.doctor_tool import fetch_doctors_by_speciality
-from chatbot.agents.appointment_agent import get_appointment_agent
 
 router = APIRouter()
 
 
-# ---------- REQUEST SCHEMA ----------
+def _json_safe_response(content: dict) -> JSONResponse:
+    return JSONResponse(
+        content=jsonable_encoder(content, custom_encoder={ObjectId: str})
+    )
+
+
+# REQUEST SCHEMA 
 
 class ChatRequest(BaseModel):
     symptoms: str
-    book: bool | None = False   # None = user not answered yet
+    book: bool | None = None
+    doctor_id: str | None = None
 
 
-# ---------- ENDPOINT ----------
+#  ENDPOINT 
 
 @router.post("/chat")
-def chat_endpoint(payload: ChatRequest):
+async def chat_endpoint(payload: ChatRequest):
+    if payload.book is True:
+        if not payload.doctor_id:
+            return _json_safe_response(
+                {
+                    "booking_status": {
+                        "status": "failed",
+                        "message": "Select a doctor before booking.",
+                    }
+                }
+            )
 
-    llm = get_llm()
+        booking_result = await asyncio.to_thread(
+            book_appointment,
+            None,
+            payload.symptoms,
+            doctor_id=payload.doctor_id,
+        )
+        return _json_safe_response({"booking_status": booking_result})
 
-    # 1️⃣ Detect severity
-    severity_result = detect_severity(llm, payload.symptoms)
+    if payload.book is False:
+        return _json_safe_response(
+            {"booking_status": "User declined appointment booking"}
+        )
+
+    llm = await asyncio.to_thread(get_llm)
+
+    #  Detect severity
+    severity_result = await asyncio.to_thread(detect_severity, llm, payload.symptoms)
 
     if isinstance(severity_result, str):
         import json
         severity_result = json.loads(severity_result)
 
-    # 2️⃣ Map specialist
-    specialists = map_specialist(severity_result)
+    #  Map specialist
+    specialists = await asyncio.to_thread(map_specialist, severity_result)
 
-    # 3️⃣ Fetch doctors
-    doctors = fetch_doctors_by_speciality(specialists)
+    #  Fetch doctors
+    doctors = await asyncio.to_thread(fetch_doctors_by_speciality, specialists)
 
     response = {
         "severity": severity_result,
@@ -112,50 +79,13 @@ def chat_endpoint(payload: ChatRequest):
         "recommended_doctors": doctors
     }
 
-    # -------------------------------
-    # 🔥 SEVERE CASE HANDLING
-    # -------------------------------
+  
+    if severity_result.get("severity", "").lower() == "severe" and payload.book is None:
+        response["next_step"] = (
+            "Your condition seems severe. "
+            "Do you want to book an appointment now?"
+        )
+        response["expected_input"] = {"book": [True, False]}
+        return _json_safe_response(response)
 
-    if severity_result.get("severity", "").lower() == "severe":
-
-        # 🟡 FIRST TIME → ASK QUESTION
-        if payload.book is None:
-            response["next_step"] = (
-                "Your condition seems severe. "
-                "Do you want to book an appointment now?"
-            )
-            response["expected_input"] = {
-                "book": True or False
-            }
-            return response
-
-        # 🟢 USER SAID YES → BOOK APPOINTMENT
-        if payload.book is True:
-
-            if not doctors:
-                response["booking_status"] = "No doctors available"
-                return response
-
-            agent = get_appointment_agent(llm)
-
-            agent_input = f"""
-Patient symptoms: {payload.symptoms}
-Available doctors: {doctors}
-Book an appointment with the best suitable doctor.
-"""
-
-            agent_response = agent.invoke({"input": agent_input})
-            response["booking_status"] = "Appointment booked"
-            response["agent_action"] = agent_response
-            return response
-
-        # 🔴 USER SAID NO → TERMINATE
-        if payload.book is False:
-            response["booking_status"] = "User declined appointment booking"
-            return response
-
-    # -------------------------------
-    # NON-SEVERE CASE
-    # -------------------------------
-
-    return response
+    return _json_safe_response(response)

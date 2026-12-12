@@ -12,13 +12,13 @@ from chatbot.tools.appointment_tool import book_appointment
 
 @tool
 def fetch_doctors_tool(specialities: List[str]):
-    """Fetch doctors based on medical specialities"""
+    """Fetch doctors based on medical specialities."""
     return fetch_doctors_by_speciality(specialities)
 
 
 @tool
 def book_appointment_tool(doctor_name: str, symptoms: str):
-    """Book appointment with a doctor"""
+    """Book an appointment only if the selected doctor has a free slot."""
     return book_appointment(doctor_name, symptoms)
 
 
@@ -29,7 +29,12 @@ def get_appointment_agent(llm):
     tools = [fetch_doctors_tool, book_appointment_tool]
 
     prompt = ChatPromptTemplate.from_messages([
-        ("system", "You are a healthcare assistant that books doctor appointments."),
+        (
+            "system",
+            "You are a healthcare assistant that books doctor appointments. "
+            "Always check doctor availability and free slots before booking. "
+            "If the doctor has no free slot, do not claim a booking and report the failure clearly."
+        ),
         ("human", "{input}"),
         ("placeholder", "{agent_scratchpad}")
     ])
